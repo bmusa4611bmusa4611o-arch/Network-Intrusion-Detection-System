@@ -14,7 +14,9 @@ router = APIRouter()
 def create_connection(payload: ConnectionCreate, db: Session = Depends(get_db)):
     if payload.capture_id is not None and db.get(Capture, payload.capture_id) is None:
         raise HTTPException(status_code=404, detail="Capture not found")
-    connection = Connection(**payload.model_dump(exclude_unset=True))
+    values = payload.model_dump(exclude_unset=True)
+    values["total_packets"] = payload.packet_count
+    connection = Connection(**values)
     db.add(connection)
     db.commit()
     db.refresh(connection)

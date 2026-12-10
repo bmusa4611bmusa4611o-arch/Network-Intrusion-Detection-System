@@ -1,14 +1,22 @@
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Body, Depends, HTTPException, Query, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from backend.app.core.database import get_db
 from backend.app.models.capture import Capture, CaptureStatus
 from backend.app.schemas.capture import CaptureCreate, CaptureRead
+from backend.app.schemas.capture import (
+    CaptureSessionRead,
+    CaptureStartRequest,
+    CaptureStatusResponse,
+    CaptureStopRequest,
+)
+from backend.app.services.sniffer import CaptureAlreadyRunning, capture_manager
 
 router = APIRouter()
+live_router = APIRouter()
 
 
 @router.post("", response_model=CaptureRead, status_code=status.HTTP_201_CREATED)
@@ -48,3 +56,34 @@ def stop_capture(capture_id: int, db: Session = Depends(get_db)):
         db.commit()
         db.refresh(capture)
     return capture
+
+
+@live_router.post("/start", response_model=CaptureSessionRead, status_code=status.HTTP_201_CREATED)
+def start_live_capture(payload: CaptureStartRequest, db: Session = Depends(get_db)):
+    try:
+        return capture_manager.start(db, payload.interface, payload.simulate)
+    except CaptureAlreadyRunning as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+@live_router.post("/stop", response_model=CaptureSessionRead)
+def stop_live_capture(
+    payload: CaptureStopRequest | None = Body(default=None),
+):
+    try:
+        return capture_manager.stop(
+            session_id=payload.session_id if payload is not None else None,
+            interface=payload.interface if payload is not None else None,
+        )
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except CaptureAlreadyRunning as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+@live_router.get("/status", response_model=CaptureStatusResponse)
+def get_live_capture_status(
+    interface: str | None = Query(default=None, min_length=1, max_length=128),
+    db: Session = Depends(get_db),
+):
+    return {"sessions": capture_manager.status(db, interface)}

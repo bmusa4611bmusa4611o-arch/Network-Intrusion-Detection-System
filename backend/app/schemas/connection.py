@@ -40,5 +40,17 @@ class ConnectionCreate(BaseModel):
 class ConnectionRead(ConnectionCreate):
     id: int
     started_at: datetime
+    capture_session_id: int | None = None
+    first_seen_timestamp: datetime | None = None
+    last_seen_timestamp: datetime | None = None
+    total_packets: int
+    forward_packets: int
+    backward_packets: int
+    status: str
 
     model_config = ConfigDict(from_attributes=True)
+
+    @field_validator("first_seen_timestamp", "last_seen_timestamp")
+    @classmethod
+    def normalize_flow_timestamps(cls, value: datetime | None) -> datetime | None:
+        return normalize_utc(value) if value is not None else None

@@ -4,6 +4,8 @@ from sqlalchemy.orm import Session
 
 from backend.app.core.database import get_db
 from backend.app.models.capture import Capture
+from backend.app.models.capture_session import CaptureSession
+from backend.app.models.connection import Connection
 from backend.app.models.packet import Packet
 from backend.app.schemas.packet import PacketCreate, PacketRead
 
@@ -14,6 +16,13 @@ router = APIRouter()
 def create_packet(payload: PacketCreate, db: Session = Depends(get_db)):
     if payload.capture_id is not None and db.get(Capture, payload.capture_id) is None:
         raise HTTPException(status_code=404, detail="Capture not found")
+    if (
+        payload.capture_session_id is not None
+        and db.get(CaptureSession, payload.capture_session_id) is None
+    ):
+        raise HTTPException(status_code=404, detail="Capture session not found")
+    if payload.connection_id is not None and db.get(Connection, payload.connection_id) is None:
+        raise HTTPException(status_code=404, detail="Connection not found")
     packet = Packet(**payload.model_dump(exclude_unset=True))
     db.add(packet)
     db.commit()
